@@ -1,0 +1,360 @@
+@model List<caseApp.Models.Client>
+
+@{
+    ViewData["Title"] = "Client Management";
+}
+
+@Html.AntiForgeryToken()
+
+<div class="container mt-4">
+    <h1>Client Management</h1>
+    
+    <button class="btn btn-primary mb-3" onclick="showClientModal()">
+        + New Client
+    </button>
+    
+    <div class="row">
+        <div class="col-md-4">
+            <div class="list-group" id="clientList">
+                @foreach (var client in Model)
+                {
+                    <a href="#" class="list-group-item list-group-item-action" 
+                       onclick="selectClient(@client.Id, '@client.Name')">
+                        <strong>@client.Name</strong><br />
+                        <small>@client.Email</small><br />
+                        <small>@client.Phone</small><br />
+                        <small>@client.Address</small>
+                    </a>
+                }
+            </div>
+        </div>
+        
+        <div class="col-md-8">
+            <div id="casePanel" style="display:none;">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h4 id="clientNameDisplay" class="mb-0"></h4>
+                        <button class="btn btn-success btn-sm" onclick="showCaseModal()">
+                            + New Case
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <div id="casesList"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- New Client Modal -->
+<div class="modal fade" id="clientModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">New Client</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="text" id="clientName" class="form-control mb-2" placeholder="Name" />
+                <input type="email" id="clientEmail" class="form-control mb-2" placeholder="Email" />
+                <input type="tel" id="clientPhone" class="form-control mb-2" placeholder="Phone" />
+                <input type="text" id="clientAddress" class="form-control mb-2" placeholder="Address" />
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="saveClient()">Save</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- New Case Modal -->
+<div class="modal fade" id="caseModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">New Case for <span id="caseClientName"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="text" id="caseTitle" class="form-control mb-2" placeholder="Case Title" />
+                <textarea id="caseDescription" class="form-control mb-2" rows="3" placeholder="Description"></textarea>
+                <select id="casePriority" class="form-control mb-2">
+                    <option value="Low">Low</option>
+                    <option value="Medium" selected>Medium</option>
+                    <option value="High">High</option>
+                    <option value="Critical">Critical</option>
+                </select>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="saveCase()">Save Case</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="requestModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add New Request</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="requestCaseId" />
+                <div class="mb-2">
+                    <label class="form-label">Request Type</label>
+                    <select id="requestType" class="form-control">
+                        <option value="Support Call">📞 Support Call</option>
+                        <option value="Bug">🐛 Bug</option>
+                        <option value="Feature Request">✨ Feature Request</option>
+                        <option value="General Question">❓ General Question</option>
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label">Priority</label>
+                    <select id="requestPriority" class="form-control">
+                        <option value="Low">Low</option>
+                        <option value="Medium" selected>Medium</option>
+                        <option value="High">High</option>
+                        <option value="Critical">Critical</option>
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label">Details</label>
+                    <textarea id="requestDetails" class="form-control" rows="4" placeholder="Describe the issue or request..."></textarea>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label">Logged By (Your name)</label>
+                    <input type="text" id="requestLoggedBy" class="form-control" placeholder="Your name" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="saveRequest()">Save Request</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let currentClientId = 0;
+        
+        // Get anti-forgery token
+        function getAntiForgeryToken() {
+            const tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
+            return tokenInput ? tokenInput.value : '';
+        }
+        
+        // Show new client modal
+        function showClientModal() {
+            document.getElementById('clientName').value = '';
+            document.getElementById('clientEmail').value = '';
+            document.getElementById('clientPhone').value = '';
+            document.getElementById('clientAddress').value = '';
+            
+            const modal = new bootstrap.Modal(document.getElementById('clientModal'));
+            modal.show();
+        }
+        
+        // Save client
+        async function saveClient() {
+            const client = {
+                name: document.getElementById('clientName').value,
+                email: document.getElementById('clientEmail').value,
+                phone: document.getElementById('clientPhone').value,
+                address: document.getElementById('clientAddress').value
+            };
+            
+            console.log("Sending client:", client);
+            
+            try {
+                const response = await fetch('/Clients/Create', {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': getAntiForgeryToken()
+                    },
+                    body: JSON.stringify(client)
+                });
+                
+                if (response.ok) {
+                    console.log("Client saved successfully");
+                    location.reload();
+                } else {
+                    const error = await response.text();
+                    console.error("Error saving client:", error);
+                    alert("Failed to save client: " + error);
+                }
+            } catch (error) {
+                console.error("Network error:", error);
+                alert("Network error saving client");
+            }
+        }
+        
+        // Show new case modal
+        function showCaseModal() {
+            if (currentClientId === 0) {
+                alert("Please select a client first");
+                return;
+            }
+            
+            document.getElementById('caseClientName').innerText = document.getElementById('clientNameDisplay').innerText;
+            document.getElementById('caseTitle').value = '';
+            document.getElementById('caseDescription').value = '';
+            document.getElementById('casePriority').value = 'Medium';
+            
+            const modal = new bootstrap.Modal(document.getElementById('caseModal'));
+            modal.show();
+        }
+        
+        // Save case
+        async function saveCase() {
+            const newCase = {
+                title: document.getElementById('caseTitle').value,
+                description: document.getElementById('caseDescription').value,
+                priority: document.getElementById('casePriority').value,
+                clientId: currentClientId,
+                status: "Open"
+            };
+            
+            if (!newCase.title) {
+                alert("Case title is required");
+                return;
+            }
+            
+            console.log("Sending case:", newCase);
+            
+            try {
+                const response = await fetch('/Clients/CreateCase', {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': getAntiForgeryToken()
+                    },
+                    body: JSON.stringify(newCase)
+                });
+                
+                if (response.ok) {
+                    console.log("Case saved successfully");
+                    location.reload();
+                } else {
+                    const error = await response.text();
+                    console.error("Error saving case:", error);
+                    alert("Failed to save case: " + error);
+                }
+            } catch (error) {
+                console.error("Network error:", error);
+                alert("Network error saving case");
+            }
+        }
+        
+        async function selectClient(clientId, clientName) {
+            currentClientId = clientId;
+            document.getElementById('clientNameDisplay').innerText = clientName;
+            document.getElementById('casePanel').style.display = 'block';
+            
+            try {
+                const response = await fetch(`/Clients/GetCases?clientId=${clientId}`);
+                const cases = await response.json();
+                
+                let html = '<h5>Cases</h5>';
+                if (cases.length === 0) {
+                    html += '<p>No cases yet. Click "New Case" to get started.</p>';
+                } else {
+                    cases.forEach(c => {
+                        const requestCount = c.requests ? c.requests.length : 0;
+                        const recentRequests = c.requests ? c.requests.slice(0, 2) : [];
+                        
+                        html += `
+                            <div class="border p-3 mb-2 rounded">
+                                <div class="d-flex justify-content-between">
+                                    <strong>${c.title}</strong>
+                                    <span class="badge bg-secondary">${c.status}</span>
+                                </div>
+                                <p class="mt-2">${c.description || 'No description'}</p>
+                                <small>Priority: ${c.priority}</small>
+                                <br />
+                                <small>Requests: ${requestCount}</small>
+                                <br />
+                                <button class="btn btn-sm btn-primary mt-2" onclick="addRequest(${c.id})">
+                                    + Add Request
+                                </button>
+                            </div>
+                        `;
+                    });
+                }
+                document.getElementById('casesList').innerHTML = html;
+            } catch (error) {
+                console.error("Error loading cases:", error);
+                document.getElementById('casesList').innerHTML = '<p class="text-danger">Error loading cases</p>';
+            }
+        }
+        
+        // Variable to store current case ID for request
+        let currentCaseId = 0;
+
+        // Show add request modal
+        function addRequest(caseId) {
+            currentCaseId = caseId;
+            
+            // Clear form
+            document.getElementById('requestType').value = 'Support Call';
+            document.getElementById('requestPriority').value = 'Medium';
+            document.getElementById('requestDetails').value = '';
+            document.getElementById('requestLoggedBy').value = '';
+            
+            // Show modal
+            const modal = new bootstrap.Modal(document.getElementById('requestModal'));
+            modal.show();
+        }
+
+        // Save request from modal
+        async function saveRequest() {
+            const request = {
+                caseId: currentCaseId,
+                requestType: document.getElementById('requestType').value,
+                priority: document.getElementById('requestPriority').value,
+                details: document.getElementById('requestDetails').value,
+                loggedBy: document.getElementById('requestLoggedBy').value || "Employee"
+            };
+            
+            if (!request.details) {
+                alert("Please enter request details");
+                return;
+            }
+            
+            console.log("Sending request:", request);
+            
+            try {
+                const response = await fetch('/Clients/AddRequest', {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': getAntiForgeryToken()
+                    },
+                    body: JSON.stringify(request)
+                });
+                
+                if (response.ok) {
+                    // Close modal
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('requestModal'));
+                    modal.hide();
+                    
+                    // Reload to show new request
+                    location.reload();
+                } else {
+                    const error = await response.text();
+                    console.error("Error saving request:", error);
+                    alert("Failed to save request: " + error);
+                }
+            } catch (error) {
+                console.error("Network error:", error);
+                alert("Network error saving request");
+            }
+        }
+    </script>
+}

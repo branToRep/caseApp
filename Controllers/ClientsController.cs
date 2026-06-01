@@ -105,4 +105,50 @@ public class ClientsController : Controller
         
         return Ok(request);
     }
+
+    // Get all requests for a specific case
+    [HttpGet]
+    public async Task<IActionResult> GetRequests(int caseId)
+    {
+        var requests = await _context.Requests
+            .Where(r => r.CaseId == caseId)
+            .OrderByDescending(r => r.LoggedAt)
+            .Select(r => new
+            {
+                r.Id,
+                r.RequestType,
+                r.Details,
+                r.LoggedAt,
+                r.LoggedBy,
+                r.Priority
+            })
+            .ToListAsync();
+        
+        return Json(requests);
+    }
+
+    // Get detailed information for a single request
+    [HttpGet]
+    public async Task<IActionResult> GetRequestDetails(int requestId)
+    {
+        var request = await _context.Requests
+            .Where(r => r.Id == requestId)
+            .Select(r => new
+            {
+                r.Id,
+                r.RequestType,
+                r.Details,
+                r.LoggedAt,
+                r.LoggedBy,
+                r.Priority
+            })
+            .FirstOrDefaultAsync();
+        
+        if (request == null)
+        {
+            return NotFound("Request not found");
+        }
+        
+        return Json(request);
+    }    
 }

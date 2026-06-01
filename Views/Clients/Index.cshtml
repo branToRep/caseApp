@@ -95,6 +95,7 @@
     </div>
 </div>
 
+<!-- Add Request Modal -->
 <div class="modal fade" id="requestModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -134,6 +135,61 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
                 <button type="button" class="btn btn-primary" onclick="saveRequest()">Save Request</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- View Requests Modal -->
+<div class="modal fade" id="viewRequestsModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Requests for: <span id="viewRequestsCaseTitle"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="requestsList"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Request Details Modal -->
+<div class="modal fade" id="requestDetailsModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Request Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="fw-bold">Request Type:</label>
+                    <p id="detailRequestType" class="mb-2"></p>
+                </div>
+                <div class="mb-3">
+                    <label class="fw-bold">Priority:</label>
+                    <p id="detailPriority" class="mb-2"></p>
+                </div>
+                <div class="mb-3">
+                    <label class="fw-bold">Details:</label>
+                    <p id="detailDetails" class="mb-2"></p>
+                </div>
+                <div class="mb-3">
+                    <label class="fw-bold">Logged By:</label>
+                    <p id="detailLoggedBy" class="mb-2"></p>
+                </div>
+                <div class="mb-3">
+                    <label class="fw-bold">Logged At:</label>
+                    <p id="detailLoggedAt" class="mb-2"></p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
             </div>
         </div>
     </div>
@@ -252,6 +308,7 @@
             }
         }
         
+        //Select client and cases
         async function selectClient(clientId, clientName) {
             currentClientId = clientId;
             document.getElementById('clientNameDisplay').innerText = clientName;
@@ -267,22 +324,33 @@
                 } else {
                     cases.forEach(c => {
                         const requestCount = c.requests ? c.requests.length : 0;
-                        const recentRequests = c.requests ? c.requests.slice(0, 2) : [];
                         
                         html += `
                             <div class="border p-3 mb-2 rounded">
-                                <div class="d-flex justify-content-between">
-                                    <strong>${c.title}</strong>
-                                    <span class="badge bg-secondary">${c.status}</span>
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div>
+                                        <strong>${escapeHtml(c.title)}</strong>
+                                        <span class="badge bg-secondary ms-2">${c.status}</span>
+                                        <span class="badge ${getPriorityBadge(c.priority)} ms-1">${c.priority}</span>
+                                    </div>
+                                    <div>
+                                        <span class="badge bg-info">${requestCount} request${requestCount !== 1 ? 's' : ''}</span>
+                                    </div>
                                 </div>
-                                <p class="mt-2">${c.description || 'No description'}</p>
-                                <small>Priority: ${c.priority}</small>
-                                <br />
-                                <small>Requests: ${requestCount}</small>
-                                <br />
-                                <button class="btn btn-sm btn-primary mt-2" onclick="addRequest(${c.id})">
-                                    + Add Request
-                                </button>
+                                <p class="mt-2">${escapeHtml(c.description) || 'No description'}</p>
+                                <div class="mt-2">
+                                    <button class="btn btn-sm btn-primary me-2" onclick="addRequest(${c.id})">
+                                        + Add Request
+                                    </button>
+                                    <button class="btn btn-sm btn-info" onclick="viewRequests(${c.id}, '${escapeHtml(c.title)}')">
+                                        📋 View Requests (${requestCount})
+                                    </button>
+                                </div>
+                                ${requestCount > 0 ? `
+                                    <div class="mt-2 small text-muted">
+                                        <strong>Recent:</strong> ${getRecentRequests(c.requests)}
+                                    </div>
+                                ` : ''}
                             </div>
                         `;
                     });
@@ -292,6 +360,35 @@
                 console.error("Error loading cases:", error);
                 document.getElementById('casesList').innerHTML = '<p class="text-danger">Error loading cases</p>';
             }
+        }
+
+        // Helper function to get priority badge class
+        function getPriorityBadge(priority) {
+            switch(priority) {
+                case 'Critical': return 'bg-danger';
+                case 'High': return 'bg-warning';
+                case 'Medium': return 'bg-primary';
+                case 'Low': return 'bg-secondary';
+                default: return 'bg-secondary';
+            }
+        }
+
+        // Helper function to get recent requests summary
+        function getRecentRequests(requests) {
+            if (!requests || requests.length === 0) return 'None';
+            const recent = requests.slice(0, 2);
+            return recent.map(r => {
+                const date = new Date(r.loggedAt).toLocaleDateString();
+                return `${date}: ${escapeHtml(r.requestType)} - ${escapeHtml(r.details.substring(0, 50))}${r.details.length > 50 ? '...' : ''}`;
+            }).join(' | ');
+        }
+
+        // Escape HTML to prevent XSS
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
         }
         
         // Variable to store current case ID for request
@@ -356,5 +453,73 @@
                 alert("Network error saving request");
             }
         }
+
+        //View requests from a case
+        async function viewRequests(caseId, caseTitle) {
+            document.getElementById('viewRequestsCaseTitle').innerText = caseTitle;
+            
+            try {
+                const response = await fetch(`/Clients/GetRequests?caseId=${caseId}`);
+                const requests = await response.json();
+                
+                let html = '';
+                if (requests.length === 0) {
+                    html = '<p class="text-muted">No requests yet for this case.</p>';
+                } else {
+                    html = '<div class="list-group">';
+                    requests.forEach(request => {
+                        const date = new Date(request.loggedAt).toLocaleString();
+                        const priorityBadge = getPriorityBadge(request.priority);
+                        
+                        html += `
+                            <div class="list-group-item list-group-item-action" onclick="viewRequestDetails(${request.id})" style="cursor: pointer;">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <strong>${escapeHtml(request.requestType)}</strong>
+                                        <span class="badge ${priorityBadge} ms-2">${request.priority}</span>
+                                    </div>
+                                    <small class="text-muted">${date}</small>
+                                </div>
+                                <p class="mt-2 mb-1">${escapeHtml(request.details)}</p>
+                                <small class="text-muted">Logged by: ${escapeHtml(request.loggedBy) || 'Unknown'}</small>
+                            </div>
+                        `;
+                    });
+                    html += '</div>';
+                }
+                document.getElementById('requestsList').innerHTML = html;
+                
+                const modal = new bootstrap.Modal(document.getElementById('viewRequestsModal'));
+                modal.show();
+            } catch (error) {
+                console.error("Error loading requests:", error);
+                alert("Error loading requests");
+            }
+        }
+
+        // View detailed request information
+        async function viewRequestDetails(requestId) {
+            try {
+                const response = await fetch(`/Clients/GetRequestDetails?requestId=${requestId}`);
+                const request = await response.json();
+                
+                document.getElementById('detailRequestType').innerText = request.requestType;
+                document.getElementById('detailPriority').innerHTML = `<span class="badge ${getPriorityBadge(request.priority)}">${request.priority}</span>`;
+                document.getElementById('detailDetails').innerText = request.details;
+                document.getElementById('detailLoggedBy').innerText = request.loggedBy || 'Unknown';
+                document.getElementById('detailLoggedAt').innerText = new Date(request.loggedAt).toLocaleString();
+                
+                // Close the view requests modal
+                const viewModal = bootstrap.Modal.getInstance(document.getElementById('viewRequestsModal'));
+                viewModal.hide();
+                
+                // Show details modal
+                const detailModal = new bootstrap.Modal(document.getElementById('requestDetailsModal'));
+                detailModal.show();
+            } catch (error) {
+                console.error("Error loading request details:", error);
+                alert("Error loading request details");
+            }
+        }        
     </script>
 }
